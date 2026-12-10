@@ -1,0 +1,20 @@
+SELECT DISTINCT
+    g.context_id
+FROM inference.gold_customerfeaturestore g
+WHERE
+    g.mcf_status <> 0
+    AND g.model_flag = 1
+    AND (
+        g.last_aip_ts IS NULL
+        OR g.last_aip_ts < CURRENT_TIMESTAMP - INTERVAL '30' DAY
+    )
+    AND NOT EXISTS (
+        SELECT 1
+        FROM inference.sil_usertransaction t
+        WHERE t.context_id = g.context_id
+          AND LOWER(t.max_stage) IN (
+              'form filled-rejected',
+              'post aip reject'
+          )
+          AND t.stage_in_ts >= CURRENT_TIMESTAMP - INTERVAL '60' DAY
+    );
